@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escape Room Médico - Hospital dos Mistérios</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    
+    .room-card {
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    
+    .room-card:hover {
+      transform: translateY(-2px);
+    }
+    
+    .locked {
+      opacity: 0.5;
+      cursor: not-allowed !important;
+    }
+    
+    .locked:hover {
+      transform: none !important;
+    }
+    
+    .puzzle-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.5s ease;
+    }
+    
+    .puzzle-content.expanded {
+      max-height: 800px;
+    }
+    
+    .fade-in {
+      animation: fadeIn 0.5s ease-in;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .pulse-glow {
+      animation: pulseGlow 2s infinite;
+    }
+    
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.3); }
+      50% { box-shadow: 0 0 30px rgba(34, 197, 94, 0.6); }
+    }
+    
+    .shake {
+      animation: shake 0.5s ease-in-out;
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    
+    .success-glow {
+      animation: successGlow 1s ease-in-out;
+    }
+    
+    @keyframes successGlow {
+      0% { box-shadow: 0 0 0 rgba(34, 197, 94, 0.7); }
+      50% { box-shadow: 0 0 30px rgba(34, 197, 94, 0.7); }
+      100% { box-shadow: 0 0 0 rgba(34, 197, 94, 0.7); }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-red-900 to-black min-h-screen relative overflow-x-hidden">
+  
+  <!-- Atmospheric background -->
+  <div class="absolute inset-0 overflow-hidden">
+    <div class="absolute -top-40 -right-40 w-80 h-80 bg-red-600 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
+    <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-orange-600 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse" style="animation-delay: 2s;"></div>
+    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-yellow-600 rounded-full mix-blend-multiply filter blur-xl opacity-10 animate-pulse" style="animation-delay: 4s;"></div>
+  </div>
+  
+  <!-- Header -->
+  <div class="bg-gray-900/90 backdrop-blur-sm shadow-2xl border-b border-red-800/50 relative z-10">
+    <div class="max-w-6xl mx-auto px-6 py-8">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+          <div class="w-12 h-12 bg-gradient-to-r from-red-600 to-orange-600 rounded-full flex items-center justify-center shadow-lg">
+            <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-3xl font-bold text-white">🏥 Hospital dos Mistérios</h1>
+            <p class="text-red-300 mt-1">Escape Room Médico - Resolva os casos para escapar!</p>
+          </div>
+        </div>
+        
+        <!-- Game Stats -->
+        <div class="flex items-center space-x-6">
+          <div class="text-center">
+            <div class="text-2xl font-bold text-green-400" id="solved-count">0</div>
+            <div class="text-xs text-gray-400">RESOLVIDOS</div>
+          </div>
+          <div class="text-center">
+            <div class="text-2xl font-bold text-yellow-400" id="timer">15:00</div>
+            <div class="text-xs text-gray-400">TEMPO</div>
+          </div>
+          <div class="text-center">
+            <div class="text-2xl font-bold text-red-400">7</div>
+            <div class="text-xs text-gray-400">SALAS</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Instructions -->
+  <div class="max-w-6xl mx-auto px-6 py-6 relative z-10">
+    <div class="bg-gray-800/80 backdrop-blur-sm rounded-xl p-6 border border-yellow-600/50 mb-8">
+      <div class="flex items-center space-x-3 mb-4">
+        <div class="w-8 h-8 bg-yellow-500 rounded-full flex items-center justify-center">
+          <span class="text-black font-bold">!</span>
+        </div>
+        <h2 class="text-xl font-bold text-yellow-400">MISSÃO: Escape do Hospital</h2>
+      </div>
+      <p class="text-gray-300 mb-4">
+        Você está preso no Hospital dos Mistérios! Para escapar, deve resolver 7 casos médicos em ordem. 
+        Cada sala contém um paciente com sintomas específicos. Analise os sintomas, faça o diagnóstico correto e desbloqueie a próxima sala.
+      </p>
+      <div class="flex items-center space-x-4 text-sm">
+        <span class="text-green-400">✓ Resolvido</span>
+        <span class="text-yellow-400">🔓 Disponível</span>
+        <span class="text-red-400">🔒 Bloqueado</span>
+      </div>
+    </div>
+
+    <!-- Hospital Rooms -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      
+      <!-- Sala 1 - Emergency Room -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-green-500/50 overflow-hidden fade-in pulse-glow" 
+           onclick="openRoom(1)" data-room="1" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-green-500 to-green-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                1
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">🚨 Sala de Emergência</h3>
+                <p class="text-green-400 text-sm">Paciente com coração acelerado</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔓</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-1">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-red-300 font-semibold">Paciente em Pânico:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Doutor, meu coração está disparado mesmo estando em repouso! Sinto como se fosse sair do peito. 
+                Isso começou depois de muito estresse no trabalho. Preciso me preocupar?"
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Escolha o diagnóstico correto:</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(1, 'wrong', this)">
+                    A) Infarto do miocárdio
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(1, 'correct', this)">
+                    B) Taquicardia por estresse/ansiedade
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(1, 'wrong', this)">
+                    C) Arritmia ventricular grave
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(1, 'wrong', this)">
+                    D) Hipertensão arterial
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Taquicardia relacionada ao estresse é comum. O nó sinoatrial acelera devido à liberação de adrenalina. 
+                    Recomenda-se eletrocardiograma para confirmar e técnicas de relaxamento.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sala 2 - Cardiology Ward -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-gray-600/50 overflow-hidden fade-in locked" 
+           onclick="openRoom(2)" data-room="2" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                2
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">💙 Ala de Cardiologia</h3>
+                <p class="text-blue-400 text-sm">Paciente com tontura postural</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔒</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-2">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-blue-300 font-semibold">Paciente Idosa:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Toda vez que me levanto da cama ou da cadeira rapidamente, fico muito tonta e às vezes quase desmaio. 
+                Isso acontece principalmente pela manhã. É perigoso?"
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Qual o diagnóstico mais provável?</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(2, 'wrong', this)">
+                    A) Labirintite
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(2, 'correct', this)">
+                    B) Hipotensão ortostática (postural)
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(2, 'wrong', this)">
+                    C) AVC (Acidente Vascular Cerebral)
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(2, 'wrong', this)">
+                    D) Hipoglicemia
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Hipotensão ortostática ocorre quando a pressão cai ao mudar de posição. 
+                    É comum em idosos. Recomenda-se levantar devagar e hidratação adequada.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sala 3 - Vascular Unit -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-gray-600/50 overflow-hidden fade-in locked" 
+           onclick="openRoom(3)" data-room="3" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-purple-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                3
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">🩸 Unidade Vascular</h3>
+                <p class="text-purple-400 text-sm">Paciente com edema em membros</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔒</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-3">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-purple-300 font-semibold">Paciente Trabalhadora:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Trabalho o dia todo em pé no salão de beleza. No final da tarde, minhas pernas ficam muito inchadas 
+                e pesadas. Pela manhã voltam ao normal. Devo me preocupar?"
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Qual a causa mais provável?</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(3, 'wrong', this)">
+                    A) Insuficiência cardíaca
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(3, 'correct', this)">
+                    B) Insuficiência venosa / Dificuldade de retorno venoso
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(3, 'wrong', this)">
+                    C) Trombose venosa profunda
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(3, 'wrong', this)">
+                    D) Problema renal
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Ficar muito tempo em pé dificulta o retorno do sangue das pernas ao coração. 
+                    Recomenda-se caminhadas, meias de compressão e elevar as pernas.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sala 4 - Neurology -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-gray-600/50 overflow-hidden fade-in locked" 
+           onclick="openRoom(4)" data-room="4" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-red-500 to-red-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                4
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">🧠 Neurologia</h3>
+                <p class="text-red-400 text-sm">Paciente com cefaleia pulsátil</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔒</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-4">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-red-300 font-semibold">Paciente Executivo:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Sinto uma dor latejante muito forte na cabeça, como se meu coração estivesse batendo dentro dela. 
+                A dor piora com luz e barulho. Acontece principalmente quando estou estressado."
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Qual o diagnóstico mais provável?</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(4, 'correct', this)">
+                    A) Enxaqueca (migrânea)
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(4, 'wrong', this)">
+                    B) Tumor cerebral
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(4, 'wrong', this)">
+                    C) Meningite
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(4, 'wrong', this)">
+                    D) Cefaleia tensional
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Enxaqueca causa dor pulsátil intensa, fotofobia e fonofobia. 
+                    Vasos dilatados causam a sensação pulsante. Tratamento inclui analgésicos específicos.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sala 5 - Cardiac Surgery -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-gray-600/50 overflow-hidden fade-in locked" 
+           onclick="openRoom(5)" data-room="5" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-orange-500 to-orange-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                5
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">⚕️ Cirurgia Cardíaca</h3>
+                <p class="text-orange-400 text-sm">Paciente com dor torácica ao esforço</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔒</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-5">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-orange-300 font-semibold">Paciente Aposentado:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Sempre que subo escadas ou caminho rápido, sinto uma dor forte no peito que aperta. 
+                Quando paro e descanso, a dor passa. Tenho 65 anos e sou fumante há 30 anos."
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Qual o diagnóstico mais preocupante?</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(5, 'wrong', this)">
+                    A) Dor muscular intercostal
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(5, 'correct', this)">
+                    B) Angina do peito (isquemia coronariana)
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(5, 'wrong', this)">
+                    C) Refluxo gastroesofágico
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(5, 'wrong', this)">
+                    D) Ansiedade
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Angina é dor no peito causada por placas nas coronárias que limitam o fluxo sanguíneo. 
+                    Aparece no esforço e melhora com repouso. Requer avaliação cardiológica urgente.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sala 6 - Rheumatology -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-gray-600/50 overflow-hidden fade-in locked" 
+           onclick="openRoom(6)" data-room="6" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-indigo-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                6
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">🦴 Reumatologia</h3>
+                <p class="text-indigo-400 text-sm">Paciente com extremidades roxas</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔒</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-6">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-indigo-300 font-semibold">Paciente Jovem:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Quando está muito frio, meus dedos das mãos e pés ficam completamente roxos e dormentes. 
+                Às vezes fica branco primeiro, depois roxo, e depois vermelho quando esquenta. É muito doloroso."
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Qual a condição mais provável?</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(6, 'wrong', this)">
+                    A) Má circulação comum
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(6, 'correct', this)">
+                    B) Fenômeno de Raynaud
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(6, 'wrong', this)">
+                    C) Trombose arterial
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(6, 'wrong', this)">
+                    D) Diabetes
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Fenômeno de Raynaud causa vasoespasmo extremo ao frio. 
+                    A sequência branco-roxo-vermelho é característica. Requer proteção do frio e acompanhamento.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sala 7 - Emergency ICU -->
+      <div class="room-card bg-gray-800/80 backdrop-blur-sm rounded-xl shadow-2xl border border-gray-600/50 overflow-hidden fade-in locked" 
+           onclick="openRoom(7)" data-room="7" data-solved="false">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 h-12 bg-gradient-to-r from-pink-500 to-pink-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                7
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-white">🚑 UTI de Emergência</h3>
+                <p class="text-pink-400 text-sm">Paciente com dispneia pós-viagem</p>
+              </div>
+            </div>
+            <div class="status-icon text-2xl">🔒</div>
+          </div>
+          
+          <div class="puzzle-content" id="puzzle-7">
+            <div class="bg-gray-900/50 rounded-lg p-4 mb-4">
+              <div class="flex items-center space-x-3 mb-3">
+                <div class="w-8 h-8 bg-pink-500 rounded-full flex items-center justify-center">
+                  <span class="text-white text-xs">👤</span>
+                </div>
+                <div class="text-pink-300 font-semibold">Paciente Executiva:</div>
+              </div>
+              <p class="text-gray-300 mb-4">
+                "Acabei de voltar de uma viagem de avião de 12 horas para a Europa. Desde ontem estou com muita falta de ar, 
+                dor no peito e uma das pernas está inchada e dolorida. Estou muito preocupada!"
+              </p>
+              
+              <div class="space-y-3">
+                <h4 class="text-yellow-400 font-semibold">🔍 Qual a emergência mais provável?</h4>
+                <div class="space-y-2">
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(7, 'wrong', this)">
+                    A) Pneumonia
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(7, 'wrong', this)">
+                    B) Infarto do miocárdio
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(7, 'correct', this)">
+                    C) Embolia pulmonar
+                  </button>
+                  <button class="diagnosis-btn w-full text-left p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg text-gray-300 transition-colors" 
+                          onclick="checkAnswer(7, 'wrong', this)">
+                    D) Crise de ansiedade
+                  </button>
+                </div>
+              </div>
+              
+              <div class="result-area mt-4 hidden">
+                <div class="bg-green-900/50 border border-green-500/50 rounded-lg p-4">
+                  <p class="text-green-300">
+                    <strong>✅ Correto!</strong> Embolia pulmonar após viagem longa é emergência médica. 
+                    Coágulos formados nas pernas viajam até os pulmões. Requer anticoagulação imediata.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victory-screen" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+      <div class="bg-gradient-to-r from-green-800 to-green-600 rounded-2xl p-8 max-w-md mx-4 text-center shadow-2xl">
+        <div class="text-6xl mb-4">🎉</div>
+        <h2 class="text-3xl font-bold text-white mb-4">PARABÉNS!</h2>
+        <p class="text-green-100 mb-6">
+          Você escapou do Hospital dos Mistérios! Todos os 7 casos foram resolvidos com sucesso. 
+          Você demonstrou excelente conhecimento médico!
+        </p>
+        <div class="text-2xl font-bold text-yellow-300 mb-4" id="final-time">Tempo: 12:34</div>
+        <button onclick="restartGame()" class="bg-white text-green-800 px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors">
+          Jogar Novamente
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let gameState = {
+      solvedRooms: 0,
+      currentRoom: 1,
+      timeLeft: 15 * 60, // 15 minutes in seconds
+      gameStarted: false,
+      timer: null
+    };
+
+    function startTimer() {
+      if (gameState.gameStarted) return;
+      gameState.gameStarted = true;
+      
+      gameState.timer = setInterval(() => {
+        gameState.timeLeft--;
+        updateTimerDisplay();
+        
+        if (gameState.timeLeft <= 0) {
+          clearInterval(gameState.timer);
+          alert('⏰ Tempo esgotado! O hospital permanece trancado...');
+          restartGame();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const minutes = Math.floor(gameState.timeLeft / 60);
+      const seconds = gameState.timeLeft % 60;
+      document.getElementById('timer').textContent = 
+        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
+
+    function openRoom(roomNumber) {
+      const roomCard = document.querySelector(`[data-room="${roomNumber}"]`);
+      
+      if (roomCard.classList.contains('locked')) {
+        roomCard.classList.add('shake');
+        setTimeout(() => roomCard.classList.remove('shake'), 500);
+        return;
+      }
+
+      startTimer();
+      
+      const puzzleContent = document.getElementById(`puzzle-${roomNumber}`);
+      
+      // Close all other puzzles
+      document.querySelectorAll('.puzzle-content').forEach(content => {
+        if (content.id !== `puzzle-${roomNumber}`) {
+          content.classList.remove('expanded');
+        }
+      });
+      
+      // Toggle current puzzle
+      puzzleContent.classList.toggle('expanded');
+    }
+
+    function checkAnswer(roomNumber, result, button) {
+      const roomCard = document.querySelector(`[data-room="${roomNumber}"]`);
+      const resultArea = roomCard.querySelector('.result-area');
+      const allButtons = roomCard.querySelectorAll('.diagnosis-btn');
+      
+      // Disable all buttons
+      allButtons.forEach(btn => {
+        btn.style.pointerEvents = 'none';
+        btn.classList.add('opacity-50');
+      });
+      
+      if (result === 'correct') {
+        button.classList.add('bg-green-600', 'text-white');
+        resultArea.classList.remove('hidden');
+        
+        // Mark room as solved
+        setTimeout(() => {
+          solveRoom(roomNumber);
+        }, 2000);
+        
+      } else {
+        button.classList.add('bg-red-600', 'text-white', 'shake');
+        setTimeout(() => {
+          // Re-enable buttons for retry
+          allButtons.forEach(btn => {
+            btn.style.pointerEvents = 'auto';
+            btn.classList.remove('opacity-50');
+          });
+          button.classList.remove('bg-red-600', 'text-white', 'shake');
+        }, 1000);
+      }
+    }
+
+    function solveRoom(roomNumber) {
+      const roomCard = document.querySelector(`[data-room="${roomNumber}"]`);
+      const statusIcon = roomCard.querySelector('.status-icon');
+      
+      // Mark as solved
+      roomCard.dataset.solved = 'true';
+      roomCard.classList.remove('pulse-glow');
+      roomCard.classList.add('success-glow');
+      statusIcon.textContent = '✅';
+      
+      // Update counter
+      gameState.solvedRooms++;
+      document.getElementById('solved-count').textContent = gameState.solvedRooms;
+      
+      // Unlock next room
+      if (roomNumber < 7) {
+        const nextRoom = document.querySelector(`[data-room="${roomNumber + 1}"]`);
+        nextRoom.classList.remove('locked');
+        nextRoom.classList.add('pulse-glow');
+        nextRoom.querySelector('.status-icon').textContent = '🔓';
+      }
+      
+      // Check victory condition
+      if (gameState.solvedRooms === 7) {
+        setTimeout(() => {
+          showVictoryScreen();
+        }, 1000);
+      }
+      
+      // Close current puzzle
+      setTimeout(() => {
+        document.getElementById(`puzzle-${roomNumber}`).classList.remove('expanded');
+      }, 3000);
+    }
+
+    function showVictoryScreen() {
+      clearInterval(gameState.timer);
+      const finalTime = 15 * 60 - gameState.timeLeft;
+      const minutes = Math.floor(finalTime / 60);
+      const seconds = finalTime % 60;
+      
+      document.getElementById('final-time').textContent = 
+        `Tempo: ${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      document.getElementById('victory-screen').classList.remove('hidden');
+    }
+
+    function restartGame() {
+      // Reset game state
+      gameState = {
+        solvedRooms: 0,
+        currentRoom: 1,
+        timeLeft: 15 * 60,
+        gameStarted: false,
+        timer: null
+      };
+      
+      // Reset UI
+      document.getElementById('solved-count').textContent = '0';
+      updateTimerDisplay();
+      document.getElementById('victory-screen').classList.add('hidden');
+      
+      // Reset all rooms
+      document.querySelectorAll('.room-card').forEach((room, index) => {
+        const roomNumber = index + 1;
+        room.dataset.solved = 'false';
+        room.classList.remove('success-glow');
+        
+        if (roomNumber === 1) {
+          room.classList.remove('locked');
+          room.classList.add('pulse-glow');
+          room.querySelector('.status-icon').textContent = '🔓';
+        } else {
+          room.classList.add('locked');
+          room.classList.remove('pulse-glow');
+          room.querySelector('.status-icon').textContent = '🔒';
+        }
+        
+        // Reset puzzle content
+        const puzzleContent = document.getElementById(`puzzle-${roomNumber}`);
+        puzzleContent.classList.remove('expanded');
+        
+        // Reset buttons
+        const buttons = room.querySelectorAll('.diagnosis-btn');
+        buttons.forEach(btn => {
+          btn.style.pointerEvents = 'auto';
+          btn.classList.remove('opacity-50', 'bg-green-600', 'bg-red-600', 'text-white');
+        });
+        
+        // Hide result areas
+        const resultArea = room.querySelector('.result-area');
+        if (resultArea) {
+          resultArea.classList.add('hidden');
+        }
+      });
+    }
+
+    // Initialize game
+    document.addEventListener('DOMContentLoaded', function() {
+      updateTimerDisplay();
+    });
+  </script>
+
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96982f7177e9a3f3',t:'MTc1NDI0ODk2My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
